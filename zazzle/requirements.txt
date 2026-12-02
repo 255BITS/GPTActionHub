@@ -65,3 +65,4 @@ urllib3==2.8.0
 Werkzeug==3.1.9
 wsproto==1.2.0
 zipp==3.19.1
+uvicorn==0.55.0
