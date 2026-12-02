@@ -28,3 +28,4 @@ typing_extensions==4.8.0
 urllib3==2.8.0
 Werkzeug==3.1.9
 wsproto==1.2.0
+uvicorn==0.55.0

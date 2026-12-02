@@ -26,10 +26,9 @@ WORKDIR /app
 RUN mkdir -p /root/.aws
 
 # Install dependencies
-COPY proxy/requirements.txt .
+COPY persona/requirements.txt .
 RUN pip install --no-cache-dir wheel==0.46.3 setuptools==84.2.1 && pip install --no-cache-dir -r requirements.txt
 
-RUN pip install uvicorn
 # Copy app files into container
 COPY persona/ .
 COPY shared ./shared

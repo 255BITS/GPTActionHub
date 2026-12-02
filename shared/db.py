@@ -11,7 +11,12 @@ class DB:
 
         # Create the database if it doesn't exist
         if self.db_name not in self.server:
-            self.server.create(self.db_name)
+            try:
+                self.server.create(self.db_name)
+            except couchdb.http.PreconditionFailed:
+                # Concurrent workers may both observe an absent database.
+                if self.db_name not in self.server:
+                    raise
         self.db = self.server[self.db_name]
         self.create_views()
 
@@ -39,48 +44,26 @@ class DB:
         """
         design_doc_id = f"_design/{design_doc_name}"
 
-        # Initialize the design document if it doesn't exist
-        if design_doc_id not in self.db:
-            self.db[design_doc_id] = {
-                "_id": design_doc_id,
-                "views": {}
-            }
+        for attempt in range(8):
+            document = self.db.get(design_doc_id) or {"_id": design_doc_id, "views": {}}
+            views = document["views"]
+            view = views.get(view_name, {})
+            if view.get("map") == map_func and view.get("reduce") == reduce_func:
+                return
 
-        current_design_doc = self.db[design_doc_id]
-        update_needed = False  # Flag to determine if an update is needed
-
-        # Check if the view already exists within the design document
-        if view_name not in current_design_doc["views"]:
-            current_design_doc["views"][view_name] = {
-                "map": map_func
-            }
-            if reduce_func:
-                current_design_doc["views"][view_name]["reduce"] = reduce_func
-            update_needed = True  # New view, so an update is needed
-        else:
-            # Check if the map function has changed
-            existing_map_func = current_design_doc["views"][view_name].get("map", "")
-            existing_reduce_func = current_design_doc["views"][view_name].get("reduce", "")
-
-            if existing_map_func != map_func:
-                current_design_doc["views"][view_name]["map"] = map_func
-                update_needed = True  # Map function changed, so an update is needed
-
-            if existing_reduce_func != reduce_func:
-                if reduce_func:
-                    current_design_doc["views"][view_name]["reduce"] = reduce_func
-                else:
-                    # Remove the reduce key if reduce_func is None
-                    current_design_doc["views"][view_name].pop("reduce", None)
-                update_needed = True  # Reduce function changed, so an update is needed
-
-        # Update the design document in the database if needed
-        if update_needed:
+            view["map"] = map_func
+            if reduce_func is None:
+                view.pop("reduce", None)
+            else:
+                view["reduce"] = reduce_func
+            views[view_name] = view
             try:
-                self.db[design_doc_id] = current_design_doc
+                self.db[design_doc_id] = document
+                return
             except couchdb.http.ResourceConflict:
-                # Another worker is updating the view
-                pass
+                # Re-read the winning revision and preserve its other views.
+                if attempt == 7:
+                    raise
 
     def create_actions_views(self):
         """
