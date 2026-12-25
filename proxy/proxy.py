@@ -322,7 +322,12 @@ async def passthrough(action_id, operation_id):
     #TODO: openai token auth on action
 
     async with httpx.AsyncClient(timeout=proxy_service_timeout) as client:
-        api_call = client.request(method=method, url=api_url, content=content, headers=headers, params=params)
+        # httpx 0.28+ replaces the URL's own query string when params= is passed, so merge them here.
+        target_url = httpx.URL(api_url).copy_merge_params(params)
+        # It also writes spaces as "+", which not every API decodes; keep sending %20 (a real plus is already %2B).
+        if target_url.query:
+            target_url = target_url.copy_with(query=target_url.query.replace(b"+", b"%20"))
+        api_call = client.request(method=method, url=target_url, content=content, headers=headers)
         api_call_task = asyncio.create_task(api_call)
         api_call_tasks.add(api_call_task)
         api_call_task.add_done_callback(api_call_tasks.discard)
