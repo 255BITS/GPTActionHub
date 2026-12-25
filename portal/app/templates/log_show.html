@@ -1,10 +1,10 @@
 <html lang="en">
 <head>
-  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link href="/static/tailwind.css" rel="stylesheet">
 </head>
 <body class="bg-gray-100 p-10 font-mono">
   <div class="max-w-4xl mx-auto">
-    <div class="bg-white rounded shadow p-4 mb-6">
+    <div class="bg-white rounded-sm shadow-sm p-4 mb-6">
       <h2 class="text-xl font-semibold mb-2">Request Details</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
         <div><strong>Created At:</strong> {{ log.created_at }}</div>
@@ -17,7 +17,7 @@
       </div>
     </div>
     
-    <div class="bg-white rounded shadow p-4 mb-6 overflow-x-auto">
+    <div class="bg-white rounded-sm shadow-sm p-4 mb-6 overflow-x-auto">
       <h2 class="text-xl font-semibold mb-2">Response Details</h2>
       <div class="text-sm">
         <div><strong>Status Code:</strong> {{ log.response_status_code }}</div>

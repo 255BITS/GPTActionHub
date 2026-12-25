@@ -3,7 +3,9 @@
 Run separately for each service with SERVICE=<directory> pytest -q tests.
 """
 import asyncio
+import functools
 import importlib
+import json
 import os
 from pathlib import Path
 import socket
@@ -76,10 +78,21 @@ def test_real_service_routes(monkeypatch):
 
 async def check_async_service(monkeypatch):
     if SERVICE == 'together':
+        import httpx
         import together
         model = {'name': 'offline-model', 'display_name': 'Fixture', 'display_type': 'language', 'description': 'fixture', 'config': {'prompt_format': '{prompt}', 'stop': ['END']}}
-        monkeypatch.setattr(together.Models, 'list', Mock(return_value=[model]))
-        monkeypatch.setattr(together.Complete, 'create', Mock(return_value={'output': {'choices': [{'text': 'done'}]}}))
+        completions = []
+
+        def together_api(api_request):
+            if api_request.method == 'GET':
+                assert str(api_request.url) == 'https://api.together.xyz/models/info'
+                return httpx.Response(200, json=[model])
+            completions.append(json.loads(api_request.content))
+            return httpx.Response(200, json={'id': 'fixture', 'object': 'text.completion', 'created': 1, 'model': 'offline-model', 'prompt': [], 'choices': [{'text': 'done'}]})
+
+        # The real SDK client, with only its network transport replaced.
+        http_client = httpx.Client(transport=httpx.MockTransport(together_api))
+        monkeypatch.setattr(together, 'Together', functools.partial(together.Together, api_key='offline-key', http_client=http_client))
         module = importlib.import_module('together_app')
     else:
         module = importlib.import_module(SERVICE)
@@ -102,7 +115,8 @@ async def check_async_service(monkeypatch):
         response = await client.post('/completion', json={'prompt': 'hello', 'model_name': 'offline-model'})
         assert response.status_code == 200
         assert 'Response: done' in await response.get_data(as_text=True)
-        together.Complete.create.assert_called_once_with(prompt='hello', model='offline-model', max_tokens=256, stop=['END'])
+        expected = {'prompt': 'hello', 'model': 'offline-model', 'max_tokens': 256, 'stop': ['END'], 'temperature': 0.7, 'top_p': 0.7, 'top_k': 50}
+        assert [{key: sent[key] for key in expected} for sent in completions] == [expected]
     elif SERVICE == 'proxy':
         response = await client.post('/missing/operation', json={})
         assert response.status_code == 200  # Legacy API puts status in JSON; smoke the actual handler.

@@ -36,18 +36,22 @@ def assert_owner(doc):
     if "user_id" not in doc or doc["user_id"] != g.current_user.id:
         raise UnauthorizedError("Document owner must match current user.", "warning")
 
+def bcrypt_input(password):
+    # bcrypt only reads 72 bytes. Older versions ignored the rest, bcrypt 5 raises an error.
+    return password.encode("utf-8")[:72]
+
 def authenticate_user(email, password):
     user = db.get_user_by_email(email)
     if user is None:
         raise UserNotFoundError("This user does not exist.")
-    if not bcrypt.verify(password, user["password_hash"]):
+    if not bcrypt.verify(bcrypt_input(password), user["password_hash"]):
         raise InvalidPasswordError("Invalid Password.")
     return user
 
 def create_user(email, password):
     if db.get_user_by_email(email):
         raise UserExistsError("This user already exists.")
-    password_hash = bcrypt.hash(password)
+    password_hash = bcrypt.hash(bcrypt_input(password))
     new_user = db.save({
         "password_hash": password_hash,
         "email": email,

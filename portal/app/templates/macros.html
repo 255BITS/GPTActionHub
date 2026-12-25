@@ -24,8 +24,8 @@
                 {% for category, message in messages %}
                     <li class="{{ 'bg-red-100 border border-red-400 text-red-700' if category == 'error' else
                                  'bg-yellow-100 border text-yellow-700 border-yellow-500' if category == 'warning' else
-                                 'bg-blue-500' if category == 'info' else
-                                 'bg-green-600' }} text-white p-4 shadow-md">
+                                 'bg-blue-500 text-white' if category == 'info' else
+                                 'bg-green-600 text-white' }} p-4 shadow-md">
                         {{ message }}
                     </li>
                 {% endfor %}
@@ -36,9 +36,9 @@
 
 {% macro visibility_tag(api) %}
   {% if api["visibility"] == "public" %}
-    <span class="text-xs bg-green-100 text-green-800 font-semibold mr-2 px-2.5 py-0.5 rounded dark:bg-green-200 dark:text-green-900">Public</span>
+    <span class="text-xs bg-green-100 text-green-800 font-semibold mr-2 px-2.5 py-0.5 rounded-sm dark:bg-green-200 dark:text-green-900">Public</span>
   {% else %}
-    <span class="text-xs bg-yellow-100 text-yellow-800 font-semibold mr-2 px-2.5 py-0.5 rounded dark:bg-yellow-200 dark:text-yellow-900">Private</span>
+    <span class="text-xs bg-yellow-100 text-yellow-800 font-semibold mr-2 px-2.5 py-0.5 rounded-sm dark:bg-yellow-200 dark:text-yellow-900">Private</span>
   {% endif %}
 {% endmacro %}
 
@@ -65,7 +65,7 @@
         </p>
       </div>
       <div>
-        <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+        <nav class="relative z-0 inline-flex rounded-md shadow-xs -space-x-px" aria-label="Pagination">
           {% if page > 1 %}
             <a href="?page=1" class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
               <span>First</span>
@@ -77,7 +77,7 @@
           
           {% for i in range(page - 2, page + 3) %}
             {% if i > 0 and i <= total_pages %}
-              <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 {{ 'bg-gray-300' if i == page else '' }}">
+              <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 {{ 'bg-gray-300' if i == page else 'bg-white' }}">
                 {{ i }}
               </a>
             {% endif %}

@@ -20,7 +20,7 @@ Live at [gptactionhub.com](https://gptactionhub.com)
 
 ## requirements
 
-* Python 3.11+
+* Python 3.13+
 * CouchDB
 
 ## CouchDB setup
@@ -37,6 +37,15 @@ ADMIN_USER=[admin] ADMIN_PASSWORD=[password] python init-db.py
 3. Start locally
 ```
 ENCRYPTION_KEY=LnV8Yu9U-AKL64E21H2vgfYzm_ujDrrRd_9-f414Wys= GITHUB_CLIENT_ID=8522ed8241ccedda2657 GITHUB_CLIENT_SECRET=c602ea156da0546ce4caa02c96ac0e68ea2d71eb python main.py
+```
+
+## portal styles
+
+`portal/app/static/tailwind.css` is generated from the classes in the templates. After changing them, rebuild it and commit the result:
+```
+cd portal
+npm ci --ignore-scripts
+npm run build:css
 ```
 
 ## proxy

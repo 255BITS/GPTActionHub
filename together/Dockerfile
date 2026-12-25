@@ -1,5 +1,5 @@
 # Use a more standard Python image
-FROM python:3.11.18-slim
+FROM python:3.15.3-slim
 
 # Patch trust before pip, Git, or SDK downloads (eMudhra incident, 2026-10-20).
 RUN apt-get update \
@@ -27,7 +27,7 @@ RUN mkdir -p /root/.aws
 
 # Install dependencies
 COPY together/requirements.txt .
-RUN pip install --no-cache-dir wheel==0.46.3 setuptools==84.2.1 && pip install --no-cache-dir -r requirements.txt -v
+RUN pip install --no-cache-dir wheel==0.48.0 setuptools==84.2.1 && pip install --no-cache-dir -r requirements.txt -v
 
 # Copy app files into container
 COPY together/ .

@@ -2,7 +2,7 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/styles.css">
-<script src="https://unpkg.com/htmx.org@1.9.8"></script>
+<script src="https://unpkg.com/htmx.org@2.0.11"></script>
 <script>
 	function toggleModal(url) {
 		fetch(url)
@@ -50,7 +50,7 @@
             </div>
         </header>
 
-				<div id="modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-10">
+				<div id="modal" class="fixed inset-0 bg-gray-600/50 overflow-y-auto h-full w-full hidden z-10">
 						<!-- Modal content -->
 						<div class="relative top-20 mx-auto p-5 border w-2/5 shadow-lg rounded-md bg-white">
 								<div id="modal-content">
@@ -73,19 +73,19 @@
                       My Actions
                     </a>
                     <a href="{{url_for("actions.new")}}" class="nav-link">
-                      <i class="fas fa-plus-square nav-icon w-5"></i>
+                      <i class="fas fa-square-plus nav-icon w-5"></i>
                       New Action
                     </a>
                     <a href="/discover-apis" class="nav-link">
-                      <i class="fas fa-search nav-icon w-5"></i>
+                      <i class="fas fa-magnifying-glass nav-icon w-5"></i>
                       Discover APIs
                     </a>
                     <a href="/apis" class="nav-link">
-                      <i class="fas fa-project-diagram nav-icon w-5"></i>
+                      <i class="fas fa-diagram-project nav-icon w-5"></i>
                       My APIs
                     </a>
                     <a href="/apis/new" class="nav-link">
-                      <i class="fas fa-plus-circle nav-icon w-5"></i>
+                      <i class="fas fa-circle-plus nav-icon w-5"></i>
                       New API
                     </a>
 
