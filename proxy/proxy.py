@@ -9,7 +9,7 @@ import traceback
 import signal
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import sys
 from pathlib import Path
 
@@ -92,7 +92,7 @@ async def async_log(request_data, response_data, response_time, method, action_i
         "request": request_data,
         "response": response_data,
         "response_status_code": response_status_code,
-        "created_at": datetime.utcnow().isoformat() + "Z",  # UTC time in ISO 8601
+        "created_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",  # UTC time in ISO 8601
         "type": "log",
         "response_time": response_time
     }
