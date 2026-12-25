@@ -1,12 +1,20 @@
 from quart import Quart, request
-import together
+from together import Together
 import json
 import os
 from pprint import pprint
 
 app = Quart(__name__)
+client = Together()
 
-model_list = together.Models.list()
+# The SDK's own model lists leave out the prompt formats and stop tokens used below,
+# so keep reading the endpoint that the 0.x SDK used.
+MODEL_INFO_URL = "https://api.together.xyz/models/info"
+
+def fetch_model_list():
+    return client.get(MODEL_INFO_URL, cast_to=object)
+
+model_list = fetch_model_list()
 
 prompt_formats = {}
 stop_tokens = {}
@@ -43,7 +51,7 @@ update_prompt_formats()
 async def model_list():
     global model_list
     global prompt_format
-    model_list = together.Models.list()
+    model_list = fetch_model_list()
     update_prompt_formats()
 
     output = []
@@ -79,13 +87,17 @@ async def completion():
     full_prompt = prompt_format.replace("{prompt}", prompt)
     output = []
     output.append("Prompt: "+ prompt)
-    response = together.Complete.create(
+    response = client.completions.create(
       prompt = full_prompt,
       model = model_name,
       max_tokens = 256,
-      stop = stop_tokens[model_name]
+      stop = stop_tokens[model_name],
+      # The 0.x SDK sent these defaults with every request.
+      temperature = 0.7,
+      top_p = 0.7,
+      top_k = 50
     )
-    output.append("Response: "+ response['output']['choices'][0]['text'])
+    output.append("Response: "+ response.choices[0].text)
     # print generated text
     return '\n'.join(output)
 
