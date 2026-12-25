@@ -24,8 +24,8 @@
                 {% for category, message in messages %}
                     <li class="{{ 'bg-red-100 border border-red-400 text-red-700' if category == 'error' else
                                  'bg-yellow-100 border text-yellow-700 border-yellow-500' if category == 'warning' else
-                                 'bg-blue-500' if category == 'info' else
-                                 'bg-green-600' }} text-white p-4 shadow-md">
+                                 'bg-blue-500 text-white' if category == 'info' else
+                                 'bg-green-600 text-white' }} p-4 shadow-md">
                         {{ message }}
                     </li>
                 {% endfor %}
@@ -77,7 +77,7 @@
           
           {% for i in range(page - 2, page + 3) %}
             {% if i > 0 and i <= total_pages %}
-              <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 {{ 'bg-gray-300' if i == page else '' }}">
+              <a href="?page={{ i }}" class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 {{ 'bg-gray-300' if i == page else 'bg-white' }}">
                 {{ i }}
               </a>
             {% endif %}
