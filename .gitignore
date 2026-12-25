@@ -1,2 +1,3 @@
 **/*.pyc
 deploy/secrets
+node_modules/

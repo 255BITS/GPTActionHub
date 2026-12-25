@@ -25,16 +25,17 @@
       </div>
       <div class="bg-white shadow-lg rounded-lg p-6 mb-6 max-w-3xl">
         <input type="text" name="name" class="p-2 border rounded-lg" value="{{actions.name}}"/>
-        <div id="copy-notification" class="absolute bg-white border border-gray-300 rounded p-2" style="display: none;">Copied!</div>
+        <div id="copy-notification" class="absolute bg-white border border-gray-300 rounded-sm p-2" style="display: none;">Copied!</div>
         <div class="mb-6">
 
           {% for api, api_link in apis | zip(actions.api_links) %}
             {% set api_index = loop.index0 %}
             <div class="flex flex-col space-y-4 api-link">
-              <div class="p-4 bg-white shadow rounded-lg">
+              <div class="p-4 bg-white shadow-sm rounded-lg">
                 <div class="mb-4">
                   <div class="font-semibold text-gray-700 mb-1">API: {{api.title}}
-                    <i class="fas fa-trash ml-2 cursor-pointer" hx-swap="outerHTML" hx-delete="{{url_for("actions.api_link_delete", id=actions.id, api_link_id=(api_link.id or 0))}}" hx-target="closest .api-link"></i>
+                    {# htmx 2 sends DELETE values in the URL; without hx-params="none" this form's credentials would end up there. #}
+                    <i class="fas fa-trash ml-2 cursor-pointer" hx-swap="outerHTML" hx-params="none" hx-delete="{{url_for("actions.api_link_delete", id=actions.id, api_link_id=(api_link.id or 0))}}" hx-target="closest .api-link"></i>
                   </div>
                   {% for api_path, api_link_path in api.paths | zip(api_link.paths) %}
                     {% set path_index = loop.index0 %}
@@ -80,6 +81,6 @@
             </div>
           {% endfor %}
         </div>
-      <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" value="Save">Save</button>
+      <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline" value="Save">Save</button>
 </form>
 {% endblock %}

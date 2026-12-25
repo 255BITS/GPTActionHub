@@ -82,9 +82,9 @@
     <div class="container mx-auto px-6 py-8">
       <div class="bg-white shadow-lg rounded-lg p-6 mb-6 max-w-3xl">
         <h2 class="text-2xl font-semibold mb-4 toggle-edit">{{actions.name}}
-          <i class="fas fa-edit cursor-pointer" hx-get="{{url_for("actions.edit_redirect", id=actions._id)}}"></i>
+          <i class="fas fa-pen-to-square cursor-pointer" hx-get="{{url_for("actions.edit_redirect", id=actions._id)}}"></i>
         </h2>
-        <div id="copy-notification" class="absolute bg-white border border-gray-300 rounded p-2" style="display: none;">Copied!</div>
+        <div id="copy-notification" class="absolute bg-white border border-gray-300 rounded-sm p-2" style="display: none;">Copied!</div>
         <div class="mb-6">
           <!-- Available Actions -->
           <h3 class="text-lg font-semibold">Available APIs
@@ -93,7 +93,7 @@
             {% for api, api_link in apis | zip(actions.api_links) %}
               <div class="flex flex-col space-y-4 api-link mb-4">
                 <!-- API Configuration Entry -->
-                <div class="p-4 bg-white shadow rounded-lg">
+                <div class="p-4 bg-white shadow-sm rounded-lg">
                   <div>
                     <div class="font-semibold text-gray-700 mb-1">API: {{api.title}}
                     </div>
@@ -109,7 +109,7 @@
               </div>
             {% endfor %}
             <form action="{{url_for("actions.api_link", id=actions._id)}}" method="GET">
-                    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" type="submit">Add API</button>
+                    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline" type="submit">Add API</button>
                 </form>
             </div>
 
@@ -132,7 +132,7 @@
 
     <div class="mb-6 relative">
         <h3 class="text-lg font-semibold mb-2">OpenAPI Specification URL
-          <button onclick="toggleModal('{{ url_for('public.setup_instructions')}}')" class="text-blue-500 font-bold py-2 rounded text-s">
+          <button onclick="toggleModal('{{ url_for('public.setup_instructions')}}')" class="text-blue-500 font-bold py-2 rounded-sm text-s">
             ?
           </button>
         </h3>
@@ -154,7 +154,7 @@
         </div>
     </div>
     <div class="mb-6 relative border-t">
-      <h3 class="text-lg font-semibold mt-4 mb-4">Fixie.ai Tools <a target="_blank" class="text-blue-500 font-bold py-2 rounded text-s" href='https://docs.ai-jsx.com/tutorials/sidekickTutorial/part4-tools'>?</a></h3>
+      <h3 class="text-lg font-semibold mt-4 mb-4">Fixie.ai Tools <a target="_blank" class="text-blue-500 font-bold py-2 rounded-sm text-s" href='https://docs.ai-jsx.com/tutorials/sidekickTutorial/part4-tools'>?</a></h3>
         <div class="relative w-full">
             <input type="text" readonly value="https://gptactionhub.com/fixie_ai/{{actions._id}}.tsx" class='w-full p-4 border rounded-lg font-mono'/>
             <button class="absolute top-4 right-2 text-gray-500 hover:text-gray-700">
@@ -165,7 +165,7 @@
 
     <div class="mb-6 relative">
         <form hx-delete="{{url_for('actions.delete', id=actions._id)}}" hx-confirm="Are you sure? This cannot be undone." class="mt-4">
-          <button class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline" type="submit">Delete</button>
+          <button class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline" type="submit">Delete</button>
         </form>
     </div>
 

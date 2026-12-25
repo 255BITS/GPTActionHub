@@ -29,7 +29,7 @@ def new():
     templates = [
         {'name': 'DEX Trade', 'description': 'Trade on your hot wallet', 'icon': 'fas fa-chart-line'},
         {'name': 'Send Emails', 'description': 'Send an email', 'icon': 'fas fa-envelope'},
-        {'name': 'Control Robot', 'description': 'Beep boop bop', 'icon': 'fas fa-cog'}
+        {'name': 'Control Robot', 'description': 'Beep boop bop', 'icon': 'fas fa-gear'}
         # ... Add as many templates as you need
     ]
 

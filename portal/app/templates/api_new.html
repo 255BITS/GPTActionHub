@@ -28,14 +28,14 @@ document.addEventListener('DOMContentLoaded', function () {
         newRow.classList.add('flex', 'items-center', 'mb-2', 'border-t', 'pt-4', 'param-row');
         newRow.innerHTML = `
           <i class="fas fa-trash text-red-500 hover:text-red-700 mr-4 ml-4 cursor-pointer"></i>
-          <select id="path0_param${newIndex}_type" name="path0_param${newIndex}_type" class="shadow border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-4">
+          <select id="path0_param${newIndex}_type" name="path0_param${newIndex}_type" class="shadow-sm border rounded-sm py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline mr-4">
               <option value="integer">Integer</option>
               <option value="float">Float</option>
               <option value="string" selected>String</option>
               <option value="credential">Credential</option>
           </select>
-          <div class="flex-grow">
-              <input type="text" id="path0_param${newIndex}_input" name="path0_param${newIndex}_input" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="parameter">
+          <div class="grow">
+              <input type="text" id="path0_param${newIndex}_input" name="path0_param${newIndex}_input" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline" placeholder="parameter">
           </div>
        `;
         const addParamButton = document.getElementById('addParamButton'); // Or use a different selector if your button is identified differently
@@ -69,11 +69,11 @@ document.addEventListener('DOMContentLoaded', function () {
         <form {% if "_id" in api %} action="/apis/{{api["_id"]}}/update" {% else %} action="/apis/create" {% endif %} method="POST">
             <div class="mb-4">
                 <label for="title" class="block {% if 'title' in errors %} text-red-700 {% else %} text-gray-700 {% endif %} text-md font-bold mb-2">Title</label>
-                <input type="text" id="title" name="title" placeholder="latex2pdf" value="{{api['title']}}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                <input type="text" id="title" name="title" placeholder="latex2pdf" value="{{api['title']}}" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline">
             </div>
             <div class="mb-4">
                 <label for="description" class="block {% if 'description' in errors %} text-red-700 {% else %} text-gray-700 {% endif %} text-gray-700 text-md font-bold mb-2">Short Description</label>
-                <input type="text" id="description" name="description" value="{{api['description']}}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="Convert latex to pdf documents">
+                <input type="text" id="description" name="description" value="{{api['description']}}" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline" placeholder="Convert latex to pdf documents">
             </div>
             {% for path in api["paths"] %}
             {% set path_index = loop.index0 %}
@@ -84,20 +84,20 @@ document.addEventListener('DOMContentLoaded', function () {
             {% endif %}
             <div class="mb-4">
                 <label for="path{{path_index}}_operation_id" class="block {% if 'path0_operation_id' in errors %} text-red-700 {% else %} text-gray-700 {% endif %} text-md font-bold mb-2">Operation ID</label>
-                <input type="text" id="path{{path_index}}_operation_id" name="path{{path_index}}_operation_id" value="{{path['operation_id']}}" placeholder="createPdfFromLatex" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                <input type="text" id="path{{path_index}}_operation_id" name="path{{path_index}}_operation_id" value="{{path['operation_id']}}" placeholder="createPdfFromLatex" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline">
             </div>
             <div class="mb-8">
                 <label for="url" class="block {% if 'path0_url' in errors %} text-red-700 {% else %} text-gray-700 {% endif %} text-md font-bold mb-2">URL</label>
                 <div class="flex items-center mb-2">
-                    <select id="path{{path_index}}_method" name="path{{path_index}}_method" class="shadow border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                    <select id="path{{path_index}}_method" name="path{{path_index}}_method" class="shadow-sm border rounded-sm py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline">
                         <option value="GET" {% if path["method"] == "GET" %}selected{% endif %}>GET</option>
                         <option value="POST" {% if path["method"] == "POST" %}selected{% endif %}>POST</option>
                         <option value="PUT" {% if path["method"] == "PUT" %}selected{% endif %}>PUT</option>
                         <option value="PATCH" {% if path["method"] == "PATCH" %}selected{% endif %}>PATCH</option>
                         <option value="DELETE" {% if path["method"] == "DELETE" %}selected{% endif %}>DELETE</option>
                     </select>
-                    <div class="flex-grow">
-                      <input type="text" id="path{{path_index}}_url" name="path{{path_index}}_url" placeholder="https://..." value="{{path['url']}}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                    <div class="grow">
+                      <input type="text" id="path{{path_index}}_url" name="path{{path_index}}_url" placeholder="https://..." value="{{path['url']}}" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline">
                     </div>
                 </div>
             </div>
@@ -108,19 +108,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 {% for param in path['params'] %}
                 <div class="flex items-center mb-2 border-t pt-4 param-row">
                     <i class="fas fa-trash text-red-500 hover:text-red-700 mr-4 ml-4 cursor-pointer"></i>
-                    <select id="path{{path_index}}_param{{ loop.index0 }}_type" name="path{{path_index}}_param{{ loop.index0 }}_type" class="shadow border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline mr-4" onchange="javascript:warnOnParameterChange()">
+                    <select id="path{{path_index}}_param{{ loop.index0 }}_type" name="path{{path_index}}_param{{ loop.index0 }}_type" class="shadow-sm border rounded-sm py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline mr-4" onchange="javascript:warnOnParameterChange()">
                         <option value="integer" {% if param["type"] == "integer" %}selected{% endif %}>Integer</option>
                         <option value="float" {% if param["type"] == "float" %}selected{% endif %}>Float</option>
                         <option value="string" {% if param["type"] == "string" %}selected{% endif %}>String</option>
                         <option value="credential" {% if param["type"] == "credential" %}selected{% endif %}>Credential</option>
                     </select>
-                    <div class="flex-grow">
-                        <input oninput="warnOnParameterChange()" type="text" id="path{{path_index}}_param{{ loop.index0 }}_input" name="path{{path_index}}_param{{ loop.index0 }}_input" placeholder="{{ param["name"] }}" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" value="{{ param["name"] }}">
+                    <div class="grow">
+                        <input oninput="warnOnParameterChange()" type="text" id="path{{path_index}}_param{{ loop.index0 }}_input" name="path{{path_index}}_param{{ loop.index0 }}_input" placeholder="{{ param["name"] }}" class="shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-gray-700 leading-tight focus:outline-hidden focus:shadow-outline" value="{{ param["name"] }}">
                     </div>
                 </div>
                 {% endfor %}
                 <div class="flex justify-end">
-                    <button id="addParamButton" type="button" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                    <button id="addParamButton" type="button" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-sm">
                         <i class="fas fa-plus"></i> Parameter
                     </button>
                 </div>
@@ -128,14 +128,14 @@ document.addEventListener('DOMContentLoaded', function () {
             {% endfor %}
             <div class="mb-4">
                 <label for="privacy_policy" class="block {% if 'privacy_policy' in errors %} text-red-700 {% else %} text-gray-700 {% endif %} text-gray-700 text-sm font-bold mb-2">Privacy Policy</label>
-                <textarea name="privacy_policy" id="privacy_policy" class="p-2 shadow appearance-none w-full border rounded text-gray-700 focus:outline-none focus:shadow-outline">{{api['privacy_policy']}}</textarea>
+                <textarea name="privacy_policy" id="privacy_policy" class="p-2 shadow-sm appearance-none w-full border rounded-sm text-gray-700 focus:outline-hidden focus:shadow-outline">{{api['privacy_policy']}}</textarea>
             </div>
             {% if "_id" in api %}
-                <button type="submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                <button type="submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-sm">
                     Update API
                 </button>
             {% else %}
-                <button type="submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                <button type="submit" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-sm">
                     Create Private API
                 </button>
             {% endif %}
