@@ -5,6 +5,7 @@ from shared.couch import db, logs_db
 import secrets
 import string
 from app.services.credentials_service import CredentialsService
+from app.services.auth_service import assert_owner
 import re
 import uuid
 
@@ -98,14 +99,17 @@ class ActionsService:
 
         return new_operation_id
 
-    def get_details(self, id):
-        #TODO 404
-        #TODO doc type check
+    def get_action_and_apis(self, id):
+        """Load action metadata without looking up or decrypting a proxy key."""
         actions = db.get(id)
-        auths = db.get_auths_for_actions(actions["_id"])
         apis = db.get([link['api_id'] for link in actions["api_links"]])
-        auths = [decode_auth(auth) for auth in auths]
-        return actions, apis, auths
+        return actions, apis
+
+    def get_details(self, id):
+        actions, apis = self.get_action_and_apis(id)
+        assert_owner(actions)
+        auths = db.get_auths_for_actions(actions["_id"])
+        return actions, apis, [decode_auth(auth) for auth in auths]
 
     def get_apis(self, limit, skip):
         apis = db.query_view('apis', 'public_or_by_user', keys=[["public", 0],[self.user["_id"], 1]], limit=limit, skip=skip, reduce=False)
