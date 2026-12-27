@@ -68,3 +68,11 @@ The tests use local fixtures and need no running database, accounts or API keys.
 Use the action's generated username and password for HTTP Basic authentication
 when calling the proxy. Configure any credentials for the upstream API separately
 on the action. The proxy removes the incoming Authorization header before forwarding.
+
+### Fixie.ai tools
+
+For each generated tool, set `GPTACTIONHUB_ACTION_CREDENTIAL` on the Node.js
+server to the action's `username:password` value from the Authentication panel.
+The tool encodes the value when it starts. Keep it out of source files and
+browser bundles. When upgrading, regenerate existing tools and configure the
+server environment before switching to the new exports.

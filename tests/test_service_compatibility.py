@@ -54,6 +54,7 @@ def test_real_service_routes(monkeypatch):
         assert client.post('/logout').status_code == 200
         with client.session_transaction() as session:
             assert 'user_id' not in session
+        check_action_exports(client, db, monkeypatch)
         # Run the existing OpenAPI fixture regressions against this real import.
         existing = importlib.import_module('portal.tests.unit.test_swagger_service')
         for name in dir(existing):
@@ -81,6 +82,52 @@ def test_real_service_routes(monkeypatch):
         assert module.requests.post.call_args.kwargs['json']['width'] == 640
     else:
         asyncio.run(check_async_service(monkeypatch))
+
+
+def check_action_exports(client, db, monkeypatch):
+    from couchdb.client import Document
+    from cryptography.fernet import Fernet
+    from app.services.credentials_service import CredentialsService
+
+    monkeypatch.setenv('ENCRYPTION_KEY', Fernet.generate_key().decode())
+    record = {
+        'auth_type': 'api_key_basic', 'username': 'fixture-user',
+        'password': CredentialsService().encrypt('fixture-password'),
+    }
+    db.get_auths_for_actions.return_value = [record]
+    api = {'description': 'Fixture', 'title': 'Fixture', 'privacy_policy': 'Sample', 'paths': []}
+    link = {'api_id': 'api', 'paths': []}
+    for method in ['GET', 'POST']:
+        path = {'path_id': method, 'method': method, 'operation_id': method.lower(), 'params': []}
+        api['paths'].append(path)
+        link['paths'].append(path)
+    action = {'_id': 'fixture', 'name': 'Example', 'user_id': 'owner', 'api_links': [link]}
+
+    def get_document(key):
+        if key == 'fixture':
+            return action
+        if key == ['api']:
+            return [api]
+        return Document({'_id': key, 'email': 'fixture@example.invalid'})
+
+    db.get.side_effect = get_document
+    assert client.get('/openapi/fixture.json').status_code == 200
+    assert client.get('/privacy_policy/fixture').status_code == 200
+    export = client.get('/fixie_ai/fixture.tsx')
+    assert export.status_code == 200
+    assert 'process.env.GPTACTIONHUB_ACTION_CREDENTIAL' in export.text
+    assert export.text.count('Authorization: `Basic ${basicAuth}`') == 2
+    with client.session_transaction() as session:
+        session['user_id'] = 'other-user'
+    assert client.get('/actions/fixture').status_code == 302
+    db.get_auths_for_actions.assert_not_called()
+
+    with client.session_transaction() as session:
+        session['user_id'] = 'owner'
+    page = client.get('/actions/fixture')
+    assert page.status_code == 200
+    assert 'fixture-user:fixture-password' in page.text
+    db.get_auths_for_actions.assert_called_once_with('fixture')
 
 
 async def check_async_service(monkeypatch):
