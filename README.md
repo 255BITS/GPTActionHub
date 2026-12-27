@@ -16,32 +16,55 @@ Live at [gptactionhub.com](https://gptactionhub.com)
 * Combine actions across providers
 * Stats and logs
 
-# Development
+## Local development
 
-## requirements
+Use Python 3.11.18 to match CI and the service images. Run these commands from the repository root.
 
-* Python 3.11+
-* CouchDB
-
-## CouchDB setup
-
-To setup your development database run:
-```
-ADMIN_USER=[admin] ADMIN_PASSWORD=[password] python init-db.py
-```
-
-## portal server
-
-1. `cd proxy`
-2. `pip install -r requirements`
-3. Start locally
-```
-ENCRYPTION_KEY=LnV8Yu9U-AKL64E21H2vgfYzm_ujDrrRd_9-f414Wys= GITHUB_CLIENT_ID=8522ed8241ccedda2657 GITHUB_CLIENT_SECRET=c602ea156da0546ce4caa02c96ac0e68ea2d71eb python main.py
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install wheel==0.46.3 setuptools==84.2.1
+python -m pip install -r portal/requirements.txt -r proxy/requirements.txt pytest==9.0.3
+python -m pip check
+SERVICE=portal python -m pytest -q tests
+SERVICE=proxy python -m pytest -q tests
 ```
 
-## proxy
+The tests use local fixtures and need no running database, accounts or API keys.
 
-1. Start the proxy server:
-```
-ENCRYPTION_KEY=LnV8Yu9U-AKL64E21H2vgfYzm_ujDrrRd_9-f414Wys= python proxy.py
-```
+### Start the portal and proxy
+
+1. Start a disposable CouchDB instance bound to loopback on port 5984. Set
+   `ADMIN_USER` and `ADMIN_PASSWORD` in your shell for this local instance.
+   Run `python init-db.py` once to create the two databases and a development
+   user. The script uses fixed development credentials. Keep this instance
+   isolated and unset both admin variables afterwards.
+2. Generate two independent values for a **new** development database.
+
+   ```sh
+   export FLASK_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+   export ENCRYPTION_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+   ```
+
+   Keep these values in a private local secret store outside the repository and
+   load the same values on subsequent runs. The portal requires a private
+   `FLASK_SECRET` for signed sessions. Replacing it signs users out. The
+   `ENCRYPTION_KEY` must remain available to read previously saved action keys.
+   To use GitHub login, also set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
+   from your own development OAuth app.
+3. Start the portal in that shell.
+
+   ```sh
+   (cd portal && python -m flask --app main run --host 127.0.0.1 --port 10002)
+   ```
+
+4. From the repository root in another terminal, start the proxy.
+
+   ```sh
+   . .venv/bin/activate
+   (cd proxy && python -m uvicorn proxy:app --host 127.0.0.1 --port 10004)
+   ```
+
+Use the action's generated username and password for HTTP Basic authentication
+when calling the proxy. Configure any credentials for the upstream API separately
+on the action. The proxy removes the incoming Authorization header before forwarding.
