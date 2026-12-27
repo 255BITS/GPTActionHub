@@ -3,13 +3,15 @@
 Run separately for each service with SERVICE=<directory> pytest -q tests.
 """
 import asyncio
+import base64
 import importlib
+import json
 import os
 from pathlib import Path
 import socket
 import sys
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, MagicMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -34,6 +36,7 @@ def test_real_service_routes(monkeypatch):
         monkeypatch.setenv('FLASK_SECRET', 'offline-test-secret')
         monkeypatch.setenv('GITHUB_CLIENT_ID', 'offline-client')
         module = importlib.import_module('main')
+        assert module.app.secret_key == 'offline-test-secret'
         client = module.app.test_client()
         assert client.get('/login').status_code == 200
         from app.services import auth_service
@@ -110,44 +113,92 @@ async def check_async_service(monkeypatch):
         assert 'Response: done' in await response.get_data(as_text=True)
         together.Complete.create.assert_called_once_with(prompt='hello', model='offline-model', max_tokens=256, stop=['END'])
     elif SERVICE == 'proxy':
-        import base64
-        from passlib.hash import bcrypt
-        auth = {'auth_type': 'api_key_basic', 'username': 'CaseSensitive', 'password_hash': bcrypt.hash('PaSsWord')}
-        target_path = {'path_id': 'path', 'url': 'https://example.invalid/upstream', 'method': 'POST', 'params': [{'name': 'X-Api-Key', 'type': 'credential'}]}
-        module.action_lookup_table['action'] = {'auths': [auth], 'api_links': [{'api_id': 'api', 'paths': [{'operation_id': 'operation', 'path_id': 'path', 'params': [{'name': 'X-Api-Key', 'value': 'private-upstream-secret'}]}]}]}
-        module.url_api_lookup_table['api'] = {'paths': [target_path]}
-        upstream = SimpleNamespace(text='upstream result private-upstream-secret', status_code=200, headers={'X-Echo': 'private-upstream-secret', 'Set-Cookie': 'session=private-cookie'})
-        transport = Mock(request=AsyncMock(return_value=upstream))
-        context = MagicMock()
-        context.__aenter__ = AsyncMock(return_value=transport)
-        context.__aexit__ = AsyncMock(return_value=False)
-        monkeypatch.setattr(module.httpx, 'AsyncClient', Mock(return_value=context))
-        monkeypatch.setattr(module, 'async_log', AsyncMock())
-        for credential in ['', 'Basic invalid!!', 'Basic ' + base64.b64encode(b'CaseSensitive:wrong').decode(), 'Basic ' + base64.b64encode(b'casesensitive:PaSsWord').decode()]:
-            response = await client.post('/action/operation', headers={'Authorization': credential}, json={})
-            assert response.status_code == 401
-            assert 'Missing or invalid Authorization' in await response.get_data(as_text=True)
-            transport.request.assert_not_awaited()
-        token = base64.b64encode(b'CaseSensitive:PaSsWord').decode()
-        response = await client.post('/action/operation?echo=private-upstream-secret', headers={'authorization': 'bAsIc ' + token}, json={'echo': 'private-upstream-secret', 'password': 'PaSsWord'})
-        assert response.status_code == 200
-        assert 'upstream result' in await response.get_data(as_text=True)
-        await asyncio.gather(*module.logging_tasks)
-        transport.request.assert_awaited_once()
-        assert transport.request.call_args.kwargs['headers']['X-Api-Key'] == 'private-upstream-secret'
-        logged = module.async_log.call_args.args[0]['headers']
-        assert 'Authorization' not in logged
-        assert 'Authorization' not in transport.request.call_args.kwargs['headers']
-        assert logged['X-Api-Key'] == '[REDACTED]'
-        import json
-        serialized_log = json.dumps(module.async_log.call_args.args[:2])
-        assert 'private-upstream-secret' not in serialized_log
-        assert token not in serialized_log
-        assert 'PaSsWord' not in serialized_log
-        assert 'private-cookie' not in serialized_log
-        # Client-visible behavior is preserved while stored data is redacted.
-        assert 'private-upstream-secret' in await response.get_data(as_text=True)
-        assert not module.validate_auth(base64.b64encode(b'CaseSensitive:PaSsWord').decode(), {'auth_type': 'unknown'})
+        response = await client.post('/missing/operation', json={})
+        assert 'Action not found' in await response.get_data(as_text=True)
+        await check_proxy_authentication(module, client, monkeypatch)
+
+
+async def check_proxy_authentication(module, client, monkeypatch):
+    from passlib.hash import bcrypt
+
+    def encode(value):
+        return base64.b64encode(value.encode()).decode()
+
+    auth = {
+        'auth_type': 'api_key_basic',
+        'username': 'CaseSensitive',
+        'password_hash': bcrypt.hash('PaSsWord'),
+    }
+    credential = {'name': 'X-Api-Key', 'value': 'private-upstream-secret'}
+    path = {'operation_id': 'operation', 'path_id': 'path', 'params': [credential]}
+    action = {'auths': [auth], 'api_links': [{'api_id': 'api', 'paths': [path]}]}
+    target_path = {
+        'path_id': 'path',
+        'url': 'https://example.invalid/upstream',
+        'method': 'POST',
+        'params': [{'name': 'X-Api-Key', 'type': 'credential'}],
+    }
+    monkeypatch.setitem(module.action_lookup_table, 'action', action)
+    monkeypatch.setitem(module.url_api_lookup_table, 'api', {'paths': [target_path]})
+
+    upstream = module.httpx.Response(
+        200, text='upstream result private-upstream-secret',
+        headers={'X-Echo': 'private-upstream-secret', 'Set-Cookie': 'session=private-cookie'},
+    )
+    handler = Mock(return_value=upstream)
+    transport = module.httpx.MockTransport(handler)
+    client_class = module.httpx.AsyncClient
+    monkeypatch.setattr(module.httpx, 'AsyncClient', lambda **kw: client_class(transport=transport, **kw))
+    monkeypatch.setattr(module, 'async_log', AsyncMock())
+
+    token = encode('CaseSensitive:PaSsWord')
+    for header in [
+        None, 'Bearer ' + token, 'Basic invalid!!', 'Basic ' + encode('CaseSensitive:wrong'),
+        'Basic ' + encode('casesensitive:PaSsWord'), 'Basic ' + encode('CaseSensitive:' + 'x' * 73),
+    ]:
+        headers = {'Authorization': header} if header else {}
+        response = await client.post('/action/operation', headers=headers, json={})
+        assert response.status_code == 401
+        assert response.headers['WWW-Authenticate'].startswith('Basic ')
+        assert 'Missing or invalid Authorization' in await response.get_data(as_text=True)
+    assert not module.validate_auth(token, {**auth, 'auth_type': 'unknown'})
+    assert not module.validate_auth(token, {'auth_type': 'api_key_basic', 'username': 'CaseSensitive'})
+    handler.assert_not_called()
+    module.async_log.assert_not_called()
+
+    request_headers = {'authorization': 'bAsIc ' + token, 'Proxy-Authorization': 'private-proxy'}
+    response = await client.post(
+        '/action/operation?echo=private-upstream-secret', headers=request_headers,
+        json={'echo': 'private-upstream-secret', 'password': 'PaSsWord'},
+    )
+    assert response.status_code == 200
+    assert 'upstream result private-upstream-secret' in await response.get_data(as_text=True)
+    await asyncio.gather(*module.logging_tasks)
+    handler.assert_called_once()
+    forwarded = handler.call_args.args[0]
+    assert forwarded.headers['X-Api-Key'] == 'private-upstream-secret'
+    assert 'Authorization' not in forwarded.headers
+    assert 'Proxy-Authorization' not in forwarded.headers
+    logged_request, logged_response = module.async_log.call_args.args[:2]
+    assert logged_request['headers']['X-Api-Key'] == '[REDACTED]'
+    assert logged_response['headers']['set-cookie'] == '[REDACTED]'
+    assert logged_response['content'] == 'upstream result [REDACTED]'
+
+    # The upstream may require its own Authorization header, even on a failed call.
+    credential['name'] = target_path['params'][0]['name'] = 'bearer'
+    handler.side_effect = module.httpx.ReadTimeout('fixture timeout')
+    response = await client.post('/action/operation', headers=request_headers, json={'password': 'PaSsWord'})
+    assert response.status_code == 502
+    assert await response.get_json() == {'error': 'Upstream request failed'}
+    assert handler.call_args.args[0].headers['Authorization'] == 'Bearer private-upstream-secret'
+    await asyncio.gather(*module.logging_tasks)
+    assert module.async_log.await_count == 2
+    assert module.async_log.call_args.args[-1] == 502
+    assert module.async_log.call_args.args[0]['headers']['Authorization'] == '[REDACTED]'
+    for call in module.async_log.await_args_list:
+        logged = json.dumps(call.args[:2])
+        for private in ('private-upstream-secret', token, 'PaSsWord', 'private-cookie', 'private-proxy'):
+            assert private not in logged
 
 
 def test_portal_requires_private_secret(monkeypatch):
@@ -155,7 +206,7 @@ def test_portal_requires_private_secret(monkeypatch):
         pytest.skip('portal only')
     monkeypatch.setitem(sys.modules, 'shared.couch', SimpleNamespace(db=Mock(), logs_db=Mock()))
     module = importlib.import_module('app')
-    for bad_secret in [None, '', 'development']:
+    for bad_secret in [None, '', '  ', 'development', ' Development ']:
         if bad_secret is None:
             monkeypatch.delenv('FLASK_SECRET', raising=False)
         else:
@@ -170,7 +221,6 @@ def test_proxy_redaction_encoded_forms(monkeypatch):
     from urllib.parse import quote_plus
     module = importlib.import_module('proxy')
     secret = 'private+/secret"value'
-    import json
     payload = {'body': json.dumps({'password': secret}), 'query': 'token=' + quote_plus(secret), 'response': [secret]}
     redacted = module.redact_log_value(payload, [secret])
     assert secret not in json.dumps(redacted)

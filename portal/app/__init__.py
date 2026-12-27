@@ -16,7 +16,7 @@ from shared.utils import humanize
 def create_app():
     app = Flask(__name__)
     secret_key = os.environ.get("FLASK_SECRET")
-    if not secret_key or secret_key == "development":
+    if not secret_key or secret_key.strip().lower() in {"", "development"}:
         raise RuntimeError("Set FLASK_SECRET to a private, persistent random secret before starting the portal")
     app.secret_key = secret_key
     app.register_blueprint(actions_bp)

@@ -219,7 +219,7 @@ def validate_auth(header_token, auth):
             return False
         decoded = base64.b64decode(header_token, validate=True).decode("utf-8")
         username, password = decoded.split(":", 1)
-        if len(password.encode("utf-8")) > 72:
+        if not username or not password or len(password.encode("utf-8")) > 72:
             return False
         expected_username = auth.get("username")
         password_hash = auth.get("password_hash")
@@ -228,8 +228,14 @@ def validate_auth(header_token, auth):
         if not secrets.compare_digest(username.encode(), expected_username.encode()):
             return False
         return bcrypt.verify(password, password_hash)
-    except (ValueError, TypeError, UnicodeError, binascii.Error):
+    except (ValueError, TypeError, binascii.Error):
         return False
+
+
+def any_valid_auth(token, auths):
+    """Check the submitted credential against this action’s authentication records."""
+    return any(validate_auth(token, auth) for auth in auths)
+
 
 @app.route('/', methods=['GET'])
 def ready():
@@ -263,20 +269,35 @@ def get_value_from_source(param, headers):
 async def passthrough(action_id, operation_id):
     start_time = time.time()
     method = request.method
+    if "ActionHub-Id" in request.headers:
+        return jsonify({"error": "Proxy cannot call itself."}, 508)
+    action = action_lookup_table.get(action_id)
+    if action is None:
+        return jsonify({"error": "Action not found"}, 404)
+
+    # Check the action before reading the body or constructing the upstream request.
+    authorization = request.headers.getlist("Authorization")
+    auth_header = authorization[0] if len(authorization) == 1 else ""
+    scheme, _, token = auth_header.partition(" ")
+    auths = action.get("auths")
+    if (scheme.lower() != "basic" or not token or not isinstance(auths, list)
+            or not await asyncio.to_thread(any_valid_auth, token, auths)):
+        return (jsonify({"error": "Missing or invalid Authorization header"}), 401,
+                {"WWW-Authenticate": 'Basic realm="GPTActionHub"'})
+
+    # Only the action's configured credentials may supply upstream authorization.
+    headers = {key: value for key, value in request.headers.items()
+               if key.lower() not in {"host", "authorization", "proxy-authorization"}}
+    decoded = base64.b64decode(token, validate=True).decode("utf-8")
+    credentials = [auth_header, token, decoded, decoded.split(":", 1)[1]]
     params = dict(request.args)
     data = await request.get_data()
     try:
-        data_dict = json.loads(data.decode('utf-8'))
-    except json.JSONDecodeError:
+        data_dict = json.loads(data.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
         data_dict = {}
-    headers = dict(request.headers)
-    if "ActionHub-Id" in headers:
-        return jsonify({"error": "Proxy cannot call itself."}, 508)
-    del headers["Host"]
 
-    if action_id not in action_lookup_table:
-        return jsonify({"error": "Action not found"}, 404)
-    actions_api_links = action_lookup_table[action_id]["api_links"]
+    actions_api_links = action["api_links"]
     api_link = None
     active_path_id = None
     active_action_path = None
@@ -302,29 +323,6 @@ async def passthrough(action_id, operation_id):
             target_path = path
             break
 
-    auth_header = next((value for key, value in headers.items() if key.lower() == "authorization"), None)
-    # Basic auth
-    if auth_header and auth_header[:6].lower() == 'basic ':
-        token = auth_header[6:]  # Strip off 'Basic ' prefix
-        try:
-            valid = False
-            for auth in action_lookup_table[action_id]['auths']:
-                if(validate_auth(token, auth)):
-                    valid = True
-                    break
-            if(not valid):
-                return jsonify({"error": 'Missing or invalid Authorization header (i)'}), 401
-        except (TypeError, ValueError):
-            return jsonify({"error": 'Missing or invalid Authorization header (e)'}), 401
-    else:
-        return jsonify({"error": 'Missing or invalid Authorization header'}), 401
-
-    # This credential authenticates the proxy, not the upstream API.
-    decoded_proxy_credential = base64.b64decode(auth_header[6:], validate=True).decode("utf-8")
-    credentials = [auth_header, auth_header[6:], decoded_proxy_credential, decoded_proxy_credential.split(":", 1)[1]]
-    for header_name in list(headers):
-        if header_name.lower() == "authorization":
-            del headers[header_name]
     api_url = target_path['url']
     for param in active_action_path["params"]:
         target_param = None
@@ -350,11 +348,9 @@ async def passthrough(action_id, operation_id):
             else:
                 data_dict[param["name"]] = value
 
-    method = request.method
     content = json.dumps(data_dict)
     content_length = str(len(content.encode('utf-8')))
     headers['Content-Length'] = content_length
-    #TODO: openai token auth on action
 
     async with httpx.AsyncClient(timeout=proxy_service_timeout) as client:
         api_call = client.request(method=method, url=api_url, content=content, headers=headers, params=params)
@@ -365,10 +361,13 @@ async def passthrough(action_id, operation_id):
         try:
             response = await api_call_task
             response_data = response.text
-        except httpx.RequestError as e:
-            # dont await the log
-            await async_log(data, "Upstream request failed", 0)
-            return jsonify({"error": "Upstream request failed"}), 502
+            response_headers = response.headers
+            status_code = response.status_code
+        except httpx.RequestError:
+            # Request errors use the same redaction and logging path as responses.
+            response_data = {"error": "Upstream request failed"}
+            response_headers = {}
+            status_code = 502
 
     response_time = time.time() - start_time
 
@@ -382,16 +381,16 @@ async def passthrough(action_id, operation_id):
     }
     record_response = {
         "content": response_data,
-        "headers": {key: "[REDACTED]" if key.lower() in sensitive_headers else value for key, value in response.headers.items()}
+        "headers": {key: "[REDACTED]" if key.lower() in sensitive_headers else value for key, value in response_headers.items()}
     }
     record_request = redact_log_value(record_request, credentials)
     record_response = redact_log_value(record_response, credentials)
-    do_log = async_log(record_request, record_response, response_time, method, action_id, api_link['api_id'], operation_id, active_path_id, response.status_code)
+    do_log = async_log(record_request, record_response, response_time, method, action_id, api_link['api_id'], operation_id, active_path_id, status_code)
     log_task = asyncio.create_task(do_log)
     logging_tasks.add(log_task)
     log_task.add_done_callback(logging_tasks.discard)
 
-    return jsonify(response_data), response.status_code
+    return jsonify(response_data), status_code
 
 #TODO
 async def shutdown():
